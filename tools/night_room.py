@@ -129,6 +129,22 @@ LEAVES = (
 POT = (590, 292, 634, 319)
 SNOW_SPAN = 256
 SNOW_LAYERS = ((220, 1, 1, "fl_far"), (130, 2, 1, "fl_mid"), (40, 3, 2, "fl_near"))
+RAIN_LAYERS = ((150, 9, 3, "rn_far"), (90, 13, 5, "rn_mid"), (26, 19, 8, "rn_near"))
+RAIN_SLANT = 0.22
+DROPS = (70, 5)
+DROP_TONE = (0.4, 0.82)
+STAR_COUNT = 90
+STAR_TWINKLE = 8
+MOON = (452, 38, 5)
+SKY_SHAPE = (0.47, 0.06, 0.6, 2.4, 0.08, 0.2, 0.2, 0.32)
+LIT_SCALE = 1.0
+LAMPS = True
+CARPET = None
+CAR_BODY = None
+PRECIP = "snow"
+LEDGE = "snow"
+STARS = False
+DEFAULT_THEME = "night_snow_snowy"
 
 
 def hexes(s):
@@ -198,7 +214,89 @@ IC = dict(zip(*zip(*[(k, hexes(v)[0]) for k, v in {
     "c_txt": "c8d0e8", "c_dim": "4a5578", "c_kw": "c792ea", "c_fn": "82aaff", "c_str": "c3e88d",
     "c_num": "f78c6c", "c_pun": "89ddff", "c_red": "f07178",
     "t_or": "d97757",
+    "rn_far": "6f7a93", "rn_mid": "98a3bb", "rn_near": "c4cde0", "wet": "4e5872", "wet_hi": "8f9bb8",
 }.items()])))
+
+
+def ramp(a, b, n):
+    ca, cb = hexes(a)[0], hexes(b)[0]
+    return [tuple(int(round(x + (y - x) * i / (n - 1))) for x, y in zip(ca, cb)) for i in range(n)]
+
+
+def toward(pal, c, k0, k1):
+    n = len(pal)
+    return [tuple(int(round(a + (b - a) * (k0 + (k1 - k0) * (i / max(1, n - 1)) ** 0.6))) for a, b in zip(col, c))
+            for i, col in enumerate(pal)]
+
+
+NIGHT_BARE = dict(
+    ROOF=ramp("5d6477", "787f91", 10),
+    GROUND=hexes("585e70")[0],
+    PARK=hexes("4c5262")[0],
+)
+NIGHT_SKY = {
+    "snow": dict(SKY_SHAPE=(0.47, 0.06, 0.6, 2.4, 0.08, 0.2, 0.2, 0.32)),
+    "clouds": dict(SKY_SHAPE=(0.4, 0.06, 0.6, 2.4, 0.08, 0.2, 0.2, 0.32)),
+    "rain": dict(SKY_SHAPE=(0.35, 0.03, 0.55, 2.4, 0.05, 0.16, 0.13, 0.24)),
+    "clear": dict(SKY=ramp("0d1121", "5f6476", 11), SKY_SHAPE=(0.68, 0.0, 0.95, 2.3, 0.05, 0.12, 0.1, 0.16), STARS=True),
+    "fog": dict(SKY=ramp("4c5265", "777c8d", 11), SKY_SHAPE=(9.0, 0.15, 0.75, 1.3, 0, 0, 0, 0)),
+}
+NIGHT_FOG = (hexes("6d7385")[0], 0.12, 0.92)
+
+DAY_ALL = dict(
+    FACE=ramp("4f5666", "a7aebb", 10),
+    SIDE=ramp("343a48", "8d939e", 10),
+    ROAD=ramp("3e4351", "8a909c", 10),
+    HAZE=ramp("aab1bd", "bec3cc", 8),
+    STREET_C=hexes("4c5261")[0],
+    LIT_SCALE=0.3,
+    LAMPS=False,
+    CAR_BODY=hexes("1f2229 3a3e48 d9dce1 7e1d23 2a3d60 666a73"),
+)
+DAY_GROUND = {
+    "snowy": dict(ROOF=ramp("f1f3f7", "bcc2cd", 10), GROUND=hexes("c9cfd9")[0], PARK=hexes("dfe3ea")[0],
+                  STREET_C=hexes("626877")[0]),
+    "bare": dict(ROOF=ramp("6c7282", "9aa0ad", 10), GROUND=hexes("60666f")[0], PARK=hexes("57594f")[0]),
+}
+DAY_SKY = {
+    "snow": dict(SKY=ramp("7d8697", "dde1e7", 11), SKY_SHAPE=(0.42, 0.5, 0.42, 1.3, -0.12, -0.04, -0.1, -0.06)),
+    "clouds": dict(SKY=ramp("6e788a", "dfe3e8", 11), SKY_SHAPE=(0.4, 0.42, 0.45, 1.4, -0.16, -0.04, -0.14, -0.06)),
+    "rain": dict(SKY=ramp("5a6375", "b9bfc8", 11), SKY_SHAPE=(0.36, 0.38, 0.5, 1.4, -0.18, -0.05, -0.12, -0.06),
+                 HAZE=ramp("8f97a4", "a6acb6", 8)),
+    "clear": dict(SKY=ramp("3a64a3", "d3dfeb", 11), SKY_SHAPE=(0.64, 0.04, 0.86, 1.6, 0.34, 0.12, -0.12, -0.04),
+                  FACE=ramp("76767a", "b6b9c0", 10), SIDE=ramp("323a4c", "8e96a6", 10), HAZE=ramp("b9c6d6", "cdd6e0", 8)),
+    "fog": dict(SKY=ramp("a9afb9", "c4c8cf", 11), SKY_SHAPE=(9.0, 0.2, 0.7, 1.2, 0, 0, 0, 0)),
+}
+DAY_FOG = (hexes("c1c6cd")[0], 0.18, 0.96)
+
+
+def apply_theme(name):
+    time, weather, ground = name.split("_")
+    g = globals()
+    if time == "day":
+        upd = dict(DAY_ALL)
+        upd.update(DAY_GROUND[ground])
+        upd.update(DAY_SKY[weather])
+        upd["LIGHTS"] = {k: toward(v, upd["HAZE"][3], 0.12, 0.7) for k, v in LIGHTS.items()}
+        upd["CARPET"] = toward(upd["SIDE"][4:], upd["HAZE"][0], 0.2, 0.6)
+        fog = DAY_FOG
+    else:
+        upd = dict(NIGHT_BARE) if ground == "bare" else {}
+        upd.update(NIGHT_SKY[weather])
+        fog = NIGHT_FOG
+    upd["PRECIP"] = weather if weather in ("snow", "rain") else None
+    upd["LEDGE"] = "snow" if ground == "snowy" else ("wet" if weather == "rain" else None)
+    g.update(upd)
+    if weather == "fog":
+        fc, k0, k1 = fog
+        for key in ("FACE", "SIDE", "ROOF", "ROAD"):
+            g[key] = toward(g[key], fc, k0, k1)
+        g["HAZE"] = [fc] * len(g["HAZE"])
+        g["LIGHTS"] = {k: toward(v, fc, k0 * 0.5, k1) for k, v in g["LIGHTS"].items()}
+        for key in ("GROUND", "PARK", "STREET_C"):
+            g[key] = toward([g[key]], fc, 0.45, 0.45)[0]
+        if g["CARPET"] is not None:
+            g["CARPET"] = toward(g["CARPET"], fc, 0.6, 0.9)
 
 CLAWD = (
     "...############...",
@@ -349,12 +447,34 @@ def sky_and_ground(rng):
     y = (np.arange(HORIZON)[:, None] + 0.5) / HORIZON
     c = fbm(rng, HORIZON, W, 16, 64, 4)
     c2 = fbm(rng, HORIZON, W, 5, 34, 3)
-    dens = np.clip((c - 0.47) * 3.4 + (c2 - 0.5) * 0.9, 0, 1)
+    th, base, grad, gam, da, db, la, lb = SKY_SHAPE
+    dens = np.clip((c - th) * 3.4 + (c2 - 0.5) * 0.9, 0, 1)
     below = np.vstack([dens[5:], np.repeat(dens[-1:], 5, 0)])
     lit = np.clip(dens - below, 0, 1)
-    v = 0.06 + 0.6 * y ** 2.4 + dens * (0.08 + 0.2 * y) + lit * (0.2 + 0.32 * y)
+    v = base + grad * y ** gam + dens * (da + db * y) + lit * (la + lb * y)
     idx = np.clip(np.round(v * (len(SKY) - 1)).astype(int), 0, len(SKY) - 1)
     arr[:HORIZON] = np.array(SKY, np.uint8)[idx]
+    stars = []
+    if STARS:
+        srng = np.random.default_rng(SEED + 7)
+        ys = srng.integers(CEIL_Y, int(HORIZON * 0.62), STAR_COUNT * 3)
+        xs = srng.integers(WALL_L, CORNER_X, STAR_COUNT * 3)
+        ok = dens[ys, xs] < 0.02
+        ys, xs = ys[ok][:STAR_COUNT], xs[ok][:STAR_COUNT]
+        for i, (sy, sx) in enumerate(zip(ys, xs)):
+            col = IC["fl_near"] if i % 5 == 0 else IC["fl_far"] if i % 2 else IC["snow0"]
+            arr[sy, sx] = col
+            stars.append((int(sx), int(sy), col))
+        mx, my, mr = MOON
+        yy, xx = np.mgrid[0:HORIZON, 0:W]
+        d = np.hypot(xx - mx, yy - my)
+        halo = (d > mr + 0.5) & (d <= mr + 3.5)
+        arr[:HORIZON][halo] = np.array(SKY, np.uint8)[np.clip(idx[halo] + 1, 0, len(SKY) - 1)]
+        disc = d <= mr + 0.5
+        arr[:HORIZON][disc] = IC["fl_near"]
+        arr[:HORIZON][disc & (xx - mx + yy - my > mr * 0.9)] = IC["fl_mid"]
+        for cx, cy in ((-2, -1), (1, 2), (2, -2)):
+            arr[my + cy, mx + cx] = IC["fl_far"]
     lo, hi = np.log(Z_BLD), np.log(FOCAL * CAM_H / 0.5)
     for yy in range(HORIZON, H):
         z = FOCAL * CAM_H / (yy - HORIZON + 0.5)
@@ -363,7 +483,7 @@ def sky_and_ground(rng):
             arr[yy] = HAZE[k]
         else:
             arr[yy] = GROUND
-    return arr
+    return arr, stars
 
 
 def far_carpet(sc, rng):
@@ -384,6 +504,8 @@ def far_carpet(sc, rng):
         px, py = proj(x, 0, z)
         if 0 <= px < W and HORIZON < py < H:
             col = LIGHTS[names[int(rng.integers(0, 2))]][lvl(z, 6)]
+            if CARPET is not None:
+                col = CARPET[lvl(z, len(CARPET))]
             sc.dr.point((int(px), int(py)), fill=col)
 
 
@@ -410,7 +532,7 @@ def near_ground(sc, rng):
     pts.sort(key=lambda p: -p[1])
     for x, z, kind in pts:
         px, py = proj(x, 0.0, z)
-        if 0 <= px < W and HORIZON < py < H and rng.random() < 0.8 * min(1.0, (Z_CITY / z) ** 1.5):
+        if 0 <= px < W and HORIZON < py < H and rng.random() < 0.8 * min(1.0, (Z_CITY / z) ** 1.5) and LAMPS:
             sc.dr.point((int(px), int(py)), fill=LIGHTS[kind][lvl(z, 6)])
 
 
@@ -488,7 +610,7 @@ def windows(sc, rng, box, z0, style, lit_out, floors_from=0.0):
     xl, xr, yt, yb = box
     l6 = lvl(z0, 6)
     if FOCAL * BAY_M / z0 < FAR_PX:
-        n = int(rng.poisson((xr - xl + 1) * (yb - yt + 1) * FAR_WIN_DENSITY * (0.4 if style == "dark" else 1.0)))
+        n = int(rng.poisson((xr - xl + 1) * (yb - yt + 1) * FAR_WIN_DENSITY * LIT_SCALE * (0.4 if style == "dark" else 1.0)))
         if n:
             col = LIGHTS[pick(rng, STYLE_COLORS[style])][l6]
             sc.dr.point([(int(rng.integers(xl, xr + 1)), int(rng.integers(yt, yb + 1))) for _ in range(n)], fill=col)
@@ -516,7 +638,7 @@ def windows(sc, rng, box, z0, style, lit_out, floors_from=0.0):
         for i in range(ncol):
             x = off + i * px
             cells = [(x + a, y + b) for a in range(ww) for b in range(wh)]
-            if rng.random() < p:
+            if rng.random() < p * LIT_SCALE:
                 name = main if rng.random() > 0.12 else "warm"
                 col = LIGHTS[name][l6]
                 lit.setdefault(col, []).extend(cells)
@@ -574,7 +696,7 @@ def draw_park(sc, rng, data):
     sc.poly([proj(xa, 0, za), proj(xc, 0, za), proj(xc, 0, zc), proj(xa, 0, zc)], PARK, oid)
     for _ in range(6):
         px, py = proj(rng.uniform(xa, xc), 0, rng.uniform(za, zc))
-        if 0 <= px < W and 0 <= py < H:
+        if 0 <= px < W and 0 <= py < H and LAMPS:
             sc.dr.point((int(px), int(py)), fill=LIGHTS["warm"][lvl(za, 6)])
 
 
@@ -606,7 +728,7 @@ def draw_hwy(sc, hwy, data):
         sc.line([proj(la[0], HWY_H + 1, la[1]), proj(lb[0], HWY_H + 1, lb[1])], edge, oid)
         sc.line([proj(ra[0], HWY_H + 1, ra[1]), proj(rb[0], HWY_H + 1, rb[1])], edge, oid)
         sc.line([proj(xa, HWY_H + 0.5, za), proj(xb, HWY_H + 0.5, zb)], ROOF[min(9, lv + 1)], oid)
-    if np.floor(s1 / HWY_LAMP_M) > np.floor(s0 / HWY_LAMP_M) and z < Z_FAR:
+    if np.floor(s1 / HWY_LAMP_M) > np.floor(s0 / HWY_LAMP_M) and z < Z_FAR and LAMPS:
         for ex, ez in (la, ra):
             px, py = proj(ex, HWY_H + 1.5, ez)
             if 0 <= px < W and 0 <= py < H:
@@ -614,7 +736,8 @@ def draw_hwy(sc, hwy, data):
 
 
 def build_city(rng, hwy, glass):
-    sc = Scene(sky_and_ground(rng))
+    sky, stars = sky_and_ground(rng)
+    sc = Scene(sky)
     far_carpet(sc, rng)
     near_ground(sc, rng)
     items = gen_buildings(rng, hwy) + hwy_segments(hwy)
@@ -644,7 +767,7 @@ def build_city(rng, hwy, glass):
             toggles.append((cells, on, off, start, int(rng.integers(12, 40))))
         if len(toggles) >= 14:
             break
-    return img, zbuf, av, toggles
+    return img, zbuf, av, toggles, stars
 
 
 def cars_pattern(rng, hwy):
@@ -660,16 +783,26 @@ def draw_cars(frame, zbuf, hwy, lanes, t):
     for off, direction, period, base, reps in lanes:
         shift = direction * period * t / FRAMES
         s = ((base[None] + shift) % period + np.arange(reps)[:, None] * period).ravel()
-        s = s[(s > 0) & (s < hwy.length - 2)]
+        car = np.tile(np.arange(len(base)), reps)
+        keep = (s > 0) & (s < hwy.length - 2)
+        s, car = s[keep], car[keep]
         x, z, nx, nz = hwy.at(s)
         px = CAM_X + FOCAL * (x + nx * off) / (z + nz * off)
         zz = z + nz * off
         py = HORIZON + FOCAL * (CAM_H - HWY_H - 0.8) / zz
-        for X, Y, Z in zip(px, py, zz):
+        for X, Y, Z, k in zip(px, py, zz, car):
             xi, yi = int(X), int(Y)
             if not (0 <= xi < W and 0 <= yi < GLASS_Y1) or zbuf[yi, xi] < Z - 30:
                 continue
             l6 = lvl(Z, 6)
+            if CAR_BODY is not None:
+                body = CAR_BODY[(int(k) * 3 + int(off)) % len(CAR_BODY)]
+                frame[yi, xi] = body
+                if Z < 900 and 0 <= xi - direction < W and zbuf[yi, xi - direction] >= Z - 30:
+                    frame[yi, xi - direction] = body
+                if Z < 1400:
+                    frame[yi, xi + direction if 0 <= xi + direction < W else xi] = RED[l6] if direction > 0 else HEADL[l6]
+                continue
             if direction > 0:
                 frame[yi, xi] = RED[l6]
                 if Z < 1400 and yi + 1 < GLASS_Y1 and zbuf[yi + 1, xi] >= Z - 30:
@@ -784,6 +917,15 @@ def ledge_snow(d, c, rng):
             d.point((x, GLASS_Y1 - 1), fill=c["snow0"])
 
 
+def ledge_wet(d, c, rng):
+    edges = (WALL_L + 3,) + tuple(m for mx in MULLIONS for m in (mx, mx + 3)) + (CORNER_X - 4,)
+    for x0, x1 in zip(edges[::2], edges[1::2]):
+        d.line([(x0, GLASS_Y1 - 1), (x1 - 1, GLASS_Y1 - 1)], fill=c["wet"])
+        for x in range(x0, x1):
+            if rng.random() < 0.12:
+                d.point((x, GLASS_Y1 - 1), fill=c["wet_hi"])
+
+
 def build_room():
     rng = np.random.default_rng(SEED + 1)
     c = {k: v + (255,) for k, v in IC.items()}
@@ -802,7 +944,10 @@ def build_room():
     d.line([(CORNER_X - 4, CEIL_Y), (CORNER_X - 4, GLASS_Y1 - 1)], fill=c["frame_rim"])
     d.rectangle((WALL_L, GLASS_Y1, CORNER_X - 5, FLOOR_Y - 1), fill=c["frame"])
     d.line([(WALL_L + 3, GLASS_Y1), (CORNER_X - 5, GLASS_Y1)], fill=c["edge_hi"])
-    ledge_snow(d, c, rng)
+    if LEDGE == "snow":
+        ledge_snow(d, c, rng)
+    elif LEDGE == "wet":
+        ledge_wet(d, c, rng)
     x0, x1 = CURTAIN
     for x in range(x0, x1 + 1):
         tone = max(0, min(3, int(round(1.6 + 1.5 * np.sin((x - x0) * 0.85 + 0.4)))))
@@ -983,6 +1128,50 @@ def gen_snow(rng):
         layers.append((rng.uniform(WALL_L, CORNER_X, n), rng.uniform(0, SNOW_SPAN, n), rng.uniform(0.4, 1.6, n),
                        rng.integers(1, 4, n), rng.uniform(0, 2 * np.pi, n), k, size, IC[col]))
     return layers
+
+
+def gen_rain(rng):
+    layers = []
+    for n, k, length, col in RAIN_LAYERS:
+        layers.append((rng.uniform(WALL_L, CORNER_X + SNOW_SPAN * RAIN_SLANT, n), rng.uniform(0, SNOW_SPAN, n), k, length, IC[col]))
+    return layers
+
+
+def draw_rain(frame, layers, t):
+    for x0, y0, k, length, col in layers:
+        ys = (y0 + k * SNOW_SPAN * t / FRAMES) % SNOW_SPAN
+        for j in range(length):
+            y = (CEIL_Y + ys - j).astype(int)
+            x = np.round(x0 - (ys - j) * RAIN_SLANT).astype(int)
+            ok = (y >= CEIL_Y) & (y < GLASS_Y1) & (x >= WALL_L) & (x < CORNER_X)
+            frame[y[ok], x[ok]] = col
+
+
+def gen_drops(rng, glass):
+    n, slide = DROPS
+    ys, xs = np.nonzero(glass[: GLASS_Y1 - 2])
+    pick_i = rng.choice(len(ys), n, replace=False)
+    still = [(int(xs[i]), int(ys[i])) for i in pick_i[slide:]]
+    moving = [(int(xs[i]), int(rng.integers(CEIL_Y, GLASS_Y1 - 40)), int(rng.integers(0, FRAMES))) for i in pick_i[:slide]]
+    return still, moving
+
+
+def drop_px(frame, x, y, lift):
+    c = frame[y, x].astype(int)
+    frame[y, x] = (c + (255 - c) * DROP_TONE[0]).astype(np.uint8) if lift else (c * DROP_TONE[1]).astype(np.uint8)
+
+
+def draw_drops(frame, drops, glass, t):
+    still, moving = drops
+    for x, y in still:
+        if glass[y + 1, x]:
+            drop_px(frame, x, y + 1, False)
+        drop_px(frame, x, y, True)
+    for x, y0, ph in moving:
+        y = y0 + ((t + ph) % FRAMES) * 40 // FRAMES
+        for j in range(3):
+            if glass[y - j, x]:
+                drop_px(frame, x, y - j, j == 0)
 
 
 def draw_snow(frame, layers, t):
@@ -1176,10 +1365,13 @@ def render(rng):
     hwy = Highway()
     back, front = build_room()
     glass = back[..., 3] == 0
-    city, zbuf, aviation, toggles = build_city(rng, hwy, glass)
+    city, zbuf, aviation, toggles, stars = build_city(rng, hwy, glass)
     lanes = cars_pattern(rng, hwy)
     code = gen_code(rng)
     flakes = gen_snow(np.random.default_rng(SEED + 3))
+    rain = gen_rain(np.random.default_rng(SEED + 4))
+    drops = gen_drops(np.random.default_rng(SEED + 5), glass)
+    twinkle = [(x, y, col) for x, y, col in stars[:STAR_TWINKLE] if (city[y, x] == col).all()]
     frames = []
     for t in range(FRAMES):
         f = city.copy()
@@ -1190,8 +1382,15 @@ def render(rng):
         for x, y, ph in aviation:
             if (t + ph) % 24 < 6:
                 f[y, x] = RED[0]
+        for i, (x, y, col) in enumerate(twinkle):
+            if (t + i * 11) % 32 < 4:
+                f[y, x] = city[y, x - 1]
         draw_cars(f, zbuf, hwy, lanes, t)
-        draw_snow(f, flakes, t)
+        if PRECIP == "snow":
+            draw_snow(f, flakes, t)
+        elif PRECIP == "rain":
+            draw_rain(f, rain, t)
+            draw_drops(f, drops, glass, t)
         composite(f, back)
         draw_main_screen(f, code, t)
         draw_phone(f, t)
@@ -1201,13 +1400,33 @@ def render(rng):
     return frames
 
 
+def merge_colors(keys, clear, uniq):
+    counts = np.bincount(np.searchsorted(uniq, keys[:, ~clear]).ravel(), minlength=len(uniq)).astype(float)
+    rgb = np.stack([(uniq >> 16) & 255, (uniq >> 8) & 255, uniq & 255], 1).astype(float)
+    target = np.arange(len(uniq))
+    alive = np.ones(len(uniq), bool)
+    dist = ((rgb[:, None] - rgb[None]) ** 2).sum(-1)
+    np.fill_diagonal(dist, np.inf)
+    while alive.sum() > 255:
+        i, j = np.unravel_index(np.argmin(dist), dist.shape)
+        keep, drop = (i, j) if counts[i] >= counts[j] else (j, i)
+        target[target == drop] = keep
+        counts[keep] += counts[drop]
+        alive[drop] = False
+        dist[drop, :] = np.inf
+        dist[:, drop] = np.inf
+    mapped = uniq[target]
+    keys = mapped[np.minimum(np.searchsorted(uniq, keys), len(uniq) - 1)]
+    return keys, np.unique(mapped)
+
+
 def save_gif(frames, path):
     stack = np.stack(frames).astype(np.int32)
     keys = (stack[..., 0] << 16) | (stack[..., 1] << 8) | stack[..., 2]
     clear = corner_mask()
     uniq = np.unique(keys[:, ~clear])
     if len(uniq) > 255:
-        raise SystemExit(f"too many colors: {len(uniq)}")
+        keys, uniq = merge_colors(keys, clear, uniq)
     pal = [(255, 0, 255)] + [((k >> 16) & 255, (k >> 8) & 255, k & 255) for k in uniq]
     flat = [v for col in pal for v in col] + [0] * (768 - 3 * len(pal))
     idx = np.searchsorted(uniq, keys) + 1
@@ -1225,6 +1444,7 @@ def save_gif(frames, path):
 
 def main():
     out = Path(sys.argv[1])
+    apply_theme(sys.argv[3] if len(sys.argv) > 3 else DEFAULT_THEME)
     frames = render(np.random.default_rng(SEED))
     n = save_gif(frames, out)
     if len(sys.argv) > 2:
